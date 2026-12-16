@@ -8,7 +8,13 @@ branch_labels = None
 depends_on = None
 
 def upgrade():
-    op.add_column("songs", sa.Column("track_number", sa.Integer(), nullable=True))
+    bind = op.get_bind()
+    columns = {column["name"] for column in sa.inspect(bind).get_columns("songs")}
+    if "track_number" not in columns:
+        op.add_column("songs", sa.Column("track_number", sa.Integer(), nullable=True))
 
 def downgrade():
-    op.drop_column("songs", "track_number")
+    bind = op.get_bind()
+    columns = {column["name"] for column in sa.inspect(bind).get_columns("songs")}
+    if "track_number" in columns:
+        op.drop_column("songs", "track_number")
