@@ -7,7 +7,7 @@ from sqlalchemy import select,func
 from app.config import settings
 from app.database import engine,SessionLocal
 from app import models
-from app.services import seed
+from app.services import seed,claim_telegram_update,release_telegram_update
 from app.bot import build_bot
 from app.api import router
 from app.security import dashboard_auth
@@ -51,9 +51,18 @@ async def webhook(request:Request):
         raise HTTPException(503,"Webhook secret is not configured")
     if settings.webhook_secret and not secrets.compare_digest(sent,settings.webhook_secret):
         raise HTTPException(403,"Invalid webhook secret")
+    payload=await request.json()
+    update_id=payload.get("update_id")
+    if isinstance(update_id,int):
+        with SessionLocal() as db:
+            if not claim_telegram_update(db,update_id):
+                return {"ok":True,"duplicate":True}
     try:
-        await bot.process_update(Update.de_json(await request.json(),bot.bot))
+        await bot.process_update(Update.de_json(payload,bot.bot))
     except Exception:
+        if isinstance(update_id,int):
+            with SessionLocal() as db:
+                release_telegram_update(db,update_id)
         log.exception("Telegram update processing failed")
         raise HTTPException(500,"Telegram update failed")
     return {"ok":True}
