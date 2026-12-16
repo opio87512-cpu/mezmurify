@@ -24,3 +24,34 @@ def favorite(db,uid,sid):
     f=db.scalar(select(models.Favorite).where(models.Favorite.user_id==uid,models.Favorite.song_id==sid))
     if f: db.delete(f); db.commit(); return False
     db.add(models.Favorite(user_id=uid,song_id=sid)); db.commit(); return True
+
+def create_playlist(db,user_id:int,name:str):
+    name=name.strip()
+    if not name or len(name)>120: raise ValueError("Playlist name must be 1–120 characters.")
+    p=models.Playlist(user_id=user_id,name=name); db.add(p); db.commit(); db.refresh(p); return p
+def rename_playlist(db,user_id:int,playlist_id:int,name:str):
+    p=db.scalar(select(models.Playlist).where(models.Playlist.id==playlist_id,models.Playlist.user_id==user_id))
+    if not p: return None
+    name=name.strip()
+    if not name or len(name)>120: raise ValueError("Playlist name must be 1–120 characters.")
+    p.name=name; db.commit(); return p
+def delete_playlist(db,user_id:int,playlist_id:int):
+    p=db.scalar(select(models.Playlist).where(models.Playlist.id==playlist_id,models.Playlist.user_id==user_id))
+    if not p: return False
+    db.delete(p); db.commit(); return True
+def add_playlist_song(db,user_id:int,playlist_id:int,song_id:int):
+    p=db.scalar(select(models.Playlist).where(models.Playlist.id==playlist_id,models.Playlist.user_id==user_id))
+    s=db.scalar(select(models.Song).where(models.Song.id==song_id,models.Song.is_published.is_(True)))
+    if not p or not s: return False
+    if db.scalar(select(models.PlaylistSong).where(models.PlaylistSong.playlist_id==p.id,models.PlaylistSong.song_id==s.id)): return True
+    db.add(models.PlaylistSong(playlist_id=p.id,song_id=s.id,position=len(p.tracks))); db.commit(); return True
+def remove_playlist_song(db,user_id:int,playlist_id:int,song_id:int):
+    p=db.scalar(select(models.Playlist).where(models.Playlist.id==playlist_id,models.Playlist.user_id==user_id))
+    if not p: return False
+    track=db.scalar(select(models.PlaylistSong).where(models.PlaylistSong.playlist_id==p.id,models.PlaylistSong.song_id==song_id))
+    if not track: return False
+    db.delete(track); db.flush()
+    for i,t in enumerate(sorted(p.tracks,key=lambda x:x.position)): t.position=i
+    db.commit(); return True
+def clear_history(db,user_id:int):
+    db.query(models.ListeningHistory).filter(models.ListeningHistory.user_id==user_id).delete(synchronize_session=False); db.commit()
