@@ -62,7 +62,7 @@ async def menu(update:Update,context:ContextTypes.DEFAULT_TYPE):
                 fav_ids=db.scalars(select(models.Favorite.song_id).where(models.Favorite.user_id==u.id)).all()
                 fav_artists={s.artist_id for s in db.scalars(select(models.Song).where(models.Song.id.in_(fav_ids))).all() if s.artist_id}
                 rows=sorted(rows,key=lambda s:(s.artist_id not in fav_artists,s.title))
-            await send_song_list(q.message,rows,"⭐ Recommended Mezmur" if action=="recommended" else "🎵 Discover Mezmur"); return
+            await send_song_list(q.message,rows,"⭐ Recommended Mezmur" if action=="recommended" else "🎵 Discover Mezmur",context=context); return
         if action=="artists":
             xs=db.scalars(select(models.Artist).order_by(models.Artist.name).limit(40)).all()
             buttons=[[InlineKeyboardButton(x.name[:50],callback_data=f"artist:{x.id}")] for x in xs]
@@ -104,7 +104,7 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
     with SessionLocal() as db:
         u=register(db,q.from_user.id,q.from_user.username,q.from_user.first_name or "")
         if data.startswith("page:"):
-            page=int(data.split(":")[1]); rows=search(db,"",100,0); await send_song_list(q.message,rows,"🎵 Music",page); return
+            page=int(data.split(":")[1]); ids=context.user_data.get("page_song_ids",[]); rows=[db.get(models.Song,i) for i in ids]; await send_song_list(q.message,rows,context.user_data.get("page_title","🎵 Music"),page,context); return
         if data.startswith("artist:"):
             x=db.get(models.Artist,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Artist not found."); return
