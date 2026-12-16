@@ -29,8 +29,11 @@ async def start(update:Update,context:ContextTypes.DEFAULT_TYPE):
     u=update.effective_user
     with SessionLocal() as db: register(db,u.id,u.username,u.first_name or "")
     await update.message.reply_text(f"🙏 Welcome to Mezmurify, {u.first_name or 'friend'}!\nYour Orthodox Mezmur Library. Anytime. Anywhere.",reply_markup=home())
-async def send_song_list(target,rows,title,page=0):
+async def send_song_list(target,rows,title,page=0,context=None):
     rows=[x for x in rows if x and x.is_published]
+    if context is not None:
+        context.user_data['page_song_ids']=[x.id for x in rows]
+        context.user_data['page_title']=title
     start=page*PAGE_SIZE; current=rows[start:start+PAGE_SIZE]
     lines=[title]
     buttons=[]
@@ -77,11 +80,11 @@ async def menu(update:Update,context:ContextTypes.DEFAULT_TYPE):
             await q.edit_message_text("🗂 Music categories:",reply_markup=InlineKeyboardMarkup(buttons)); return
         if action=="favorites":
             rows=db.scalars(select(models.Song).join(models.Favorite,models.Favorite.song_id==models.Song.id).where(models.Favorite.user_id==u.id,models.Song.is_published.is_(True)).order_by(models.Favorite.created_at.desc())).all()
-            await send_song_list(q.message,rows,"❤️ Your Favorites"); return
+            await send_song_list(q.message,rows,"❤️ Your Favorites",context=context); return
         if action=="history":
             hs=db.scalars(select(models.ListeningHistory).where(models.ListeningHistory.user_id==u.id).order_by(models.ListeningHistory.played_at.desc()).limit(50)).all()
             rows=[db.get(models.Song,h.song_id) for h in hs]
-            await send_song_list(q.message,rows,"🕘 Recently Played"); return
+            await send_song_list(q.message,rows,"🕘 Recently Played",context=context); return
         if action=="playlists":
             ps=db.scalars(select(models.Playlist).where(models.Playlist.user_id==u.id).order_by(models.Playlist.created_at.desc())).all()
             buttons=[[InlineKeyboardButton(p.name[:35],callback_data=f"playlist:{p.id}")] for p in ps]
@@ -110,17 +113,17 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
             x=db.get(models.Album,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Album not found."); return
             rows=db.scalars(select(models.Song).where(models.Song.album_id==x.id,models.Song.is_published.is_(True)).order_by(models.Song.title)).all()
-            await send_song_list(q.message,rows,f"💿 {x.title}"); return
+            await send_song_list(q.message,rows,f"💿 {x.title}",context=context); return
         if data.startswith("category:"):
             x=db.get(models.Category,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Category not found."); return
             rows=db.scalars(select(models.Song).where(models.Song.category_id==x.id,models.Song.is_published.is_(True)).order_by(models.Song.title)).all()
-            await send_song_list(q.message,rows,f"🗂 {x.name}"); return
+            await send_song_list(q.message,rows,f"🗂 {x.name}",context=context); return
         if data.startswith("playlist:"):
             p=db.scalar(select(models.Playlist).where(models.Playlist.id==int(data.split(":")[1]),models.Playlist.user_id==u.id))
             if not p: await q.message.reply_text("Playlist not found."); return
             rows=[db.get(models.Song,t.song_id) for t in p.tracks]
-            await send_song_list(q.message,rows,f"📂 {p.name}"); return
+            await send_song_list(q.message,rows,f"📂 {p.name}",context=context); return
         if data.startswith("choosepl:"):
             sid=int(data.split(":")[1]); ps=db.scalars(select(models.Playlist).where(models.Playlist.user_id==u.id)).all()
             if not ps: await q.message.reply_text("Create a playlist first with /newplaylist My Playlist."); return
@@ -149,7 +152,7 @@ async def text_search(update:Update,context:ContextTypes.DEFAULT_TYPE):
     if not context.user_data.pop("search",False):
         await update.message.reply_text("Use /start to open the menu."); return
     with SessionLocal() as db: rows=search(db,update.message.text,50,0)
-    await send_song_list(update.message,rows,f"🔍 Search results for: {update.message.text}")
+    await send_song_list(update.message,rows,f"🔍 Search results for: {update.message.text}",context=context)
 async def new_playlist(update:Update,context:ContextTypes.DEFAULT_TYPE):
     name=" ".join(context.args).strip()
     if not name: await update.message.reply_text("Usage: /newplaylist My Playlist"); return
@@ -198,7 +201,7 @@ async def open_playlist(update:Update,context:ContextTypes.DEFAULT_TYPE):
         p=db.scalar(select(models.Playlist).where(models.Playlist.id==int(context.args[0]),models.Playlist.user_id==u.id)) if u else None
         rows=[db.get(models.Song,t.song_id) for t in p.tracks] if p else []
     if not p: await update.message.reply_text("Playlist not found."); return
-    await send_song_list(update.message,rows,f"📂 {p.name}")
+    await send_song_list(update.message,rows,f"📂 {p.name}",context=context)
 async def clear_history_cmd(update:Update,context:ContextTypes.DEFAULT_TYPE):
     with SessionLocal() as db:
         u=db.scalar(select(models.User).where(models.User.telegram_id==update.effective_user.id))
