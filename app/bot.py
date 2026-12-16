@@ -283,14 +283,81 @@ async def delete_song(update:Update,context:ContextTypes.DEFAULT_TYPE):
         if not s: await update.message.reply_text("Song not found."); return
         s.is_published=False; db.commit()
     await update.message.reply_text("Song unpublished. Existing listening history is retained.")
+
+async def edit_artist(update:Update,context:ContextTypes.DEFAULT_TYPE):
+    if not admin_only(update): await update.message.reply_text("Not authorized."); return
+    p="|".join(context.args).split("|")
+    if len(p)<2 or not p[0].strip().isdigit(): await update.message.reply_text("Usage: /editartist ID | Name | Biography | Image URL"); return
+    with SessionLocal() as db:
+        x=db.get(models.Artist,int(p[0]))
+        if not x: await update.message.reply_text("Artist not found."); return
+        x.name=p[1].strip()[:200]
+        if len(p)>2: x.biography=p[2].strip() or None
+        if len(p)>3: x.image_url=p[3].strip() or None
+        db.commit()
+    await update.message.reply_text("Artist updated.")
+async def delete_artist(update:Update,context:ContextTypes.DEFAULT_TYPE):
+    if not admin_only(update): await update.message.reply_text("Not authorized."); return
+    if not context.args or not context.args[0].isdigit(): await update.message.reply_text("Usage: /deleteartist ID"); return
+    with SessionLocal() as db:
+        x=db.get(models.Artist,int(context.args[0]))
+        if not x: await update.message.reply_text("Artist not found."); return
+        if db.scalar(select(func.count(models.Song.id)).where(models.Song.artist_id==x.id)): await update.message.reply_text("Artist still has songs. Reassign or unpublish them first."); return
+        db.delete(x); db.commit()
+    await update.message.reply_text("Artist deleted.")
+async def edit_album(update:Update,context:ContextTypes.DEFAULT_TYPE):
+    if not admin_only(update): await update.message.reply_text("Not authorized."); return
+    p="|".join(context.args).split("|")
+    if len(p)<2 or not p[0].strip().isdigit(): await update.message.reply_text("Usage: /editalbum ID | Title | Artist ID | Year | Cover URL"); return
+    with SessionLocal() as db:
+        x=db.get(models.Album,int(p[0]))
+        if not x: await update.message.reply_text("Album not found."); return
+        x.title=p[1].strip()[:250]
+        if len(p)>2 and p[2].strip(): x.artist_id=int(p[2]) if p[2].strip().isdigit() else None
+        if len(p)>3: x.release_year=int(p[3]) if p[3].strip().isdigit() else None
+        if len(p)>4: x.cover_url=p[4].strip() or None
+        db.commit()
+    await update.message.reply_text("Album updated.")
+async def delete_album(update:Update,context:ContextTypes.DEFAULT_TYPE):
+    if not admin_only(update): await update.message.reply_text("Not authorized."); return
+    if not context.args or not context.args[0].isdigit(): await update.message.reply_text("Usage: /deletealbum ID"); return
+    with SessionLocal() as db:
+        x=db.get(models.Album,int(context.args[0]))
+        if not x: await update.message.reply_text("Album not found."); return
+        if db.scalar(select(func.count(models.Song.id)).where(models.Song.album_id==x.id)): await update.message.reply_text("Album still has songs. Reassign them first."); return
+        db.delete(x); db.commit()
+    await update.message.reply_text("Album deleted.")
+async def edit_category(update:Update,context:ContextTypes.DEFAULT_TYPE):
+    if not admin_only(update): await update.message.reply_text("Not authorized."); return
+    p="|".join(context.args).split("|")
+    if len(p)<2 or not p[0].strip().isdigit(): await update.message.reply_text("Usage: /editcategory ID | New category name"); return
+    with SessionLocal() as db:
+        x=db.get(models.Category,int(p[0]))
+        if not x: await update.message.reply_text("Category not found."); return
+        x.name=p[1].strip()[:180]; db.commit()
+    await update.message.reply_text("Category updated.")
+async def delete_category(update:Update,context:ContextTypes.DEFAULT_TYPE):
+    if not admin_only(update): await update.message.reply_text("Not authorized."); return
+    if not context.args or not context.args[0].isdigit(): await update.message.reply_text("Usage: /deletecategory ID"); return
+    with SessionLocal() as db:
+        x=db.get(models.Category,int(context.args[0]))
+        if not x: await update.message.reply_text("Category not found."); return
+        if db.scalar(select(func.count(models.Song.id)).where(models.Song.category_id==x.id)): await update.message.reply_text("Category still has songs. Reassign them first."); return
+        db.delete(x); db.commit()
+    await update.message.reply_text("Category deleted.")
 async def feature_song(update:Update,context:ContextTypes.DEFAULT_TYPE):
     if not admin_only(update): await update.message.reply_text("Not authorized."); return
     if not context.args or not context.args[0].isdigit(): await update.message.reply_text("Usage: /feature SONG_ID"); return
     with SessionLocal() as db:
         s=db.get(models.Song,int(context.args[0]))
         if not s or not s.is_published: await update.message.reply_text("Published song not found."); return
+        existing=db.scalar(select(models.FeaturedSong).where(models.FeaturedSong.song_id==s.id))
         db.query(models.FeaturedSong).update({models.FeaturedSong.active:False})
-        db.add(models.FeaturedSong(song_id=s.id,featured_date=datetime.now(timezone.utc))); db.commit()
+        if existing:
+            existing.active=True; existing.featured_date=datetime.now(timezone.utc)
+        else:
+            db.add(models.FeaturedSong(song_id=s.id,featured_date=datetime.now(timezone.utc)))
+        db.commit()
     await update.message.reply_text("Daily Mezmur updated.")
 async def stats(update:Update,context:ContextTypes.DEFAULT_TYPE):
     if not admin_only(update): await update.message.reply_text("Not authorized."); return
@@ -307,7 +374,7 @@ async def users(update:Update,context:ContextTypes.DEFAULT_TYPE):
 def build_bot():
     if not settings.bot_token: return None
     a=Application.builder().token(settings.bot_token).build()
-    commands=[("start",start),("newplaylist",new_playlist),("renameplaylist",rename_pl),("deleteplaylist",delete_pl),("addtoplaylist",add_track),("removefromplaylist",remove_track),("openplaylist",open_playlist),("clearhistory",clear_history_cmd),("admin",admin_help),("addsong",admin_help),("addartist",add_artist),("addalbum",add_album),("addcategory",add_category),("editsong",edit_song),("deletesong",delete_song),("feature",feature_song),("stats",stats),("users",users)]
+    commands=[("start",start),("newplaylist",new_playlist),("renameplaylist",rename_pl),("deleteplaylist",delete_pl),("addtoplaylist",add_track),("removefromplaylist",remove_track),("openplaylist",open_playlist),("clearhistory",clear_history_cmd),("admin",admin_help),("addsong",admin_help),("addartist",add_artist),("addalbum",add_album),("addcategory",add_category),("editartist",edit_artist),("deleteartist",delete_artist),("editalbum",edit_album),("deletealbum",delete_album),("editcategory",edit_category),("deletecategory",delete_category),("editsong",edit_song),("deletesong",delete_song),("feature",feature_song),("stats",stats),("users",users)]
     for name,fn in commands: a.add_handler(CommandHandler(name,fn))
     a.add_handler(MessageHandler(filters.AUDIO,admin_audio))
     a.add_handler(CallbackQueryHandler(callback))
