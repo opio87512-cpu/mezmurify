@@ -26,7 +26,7 @@ def artists(q:str="",db:Session=Depends(get_db)):
 def artist(artist_id:int,db:Session=Depends(get_db)):
     x=db.get(models.Artist,artist_id)
     if not x: raise HTTPException(404,"Artist not found")
-    return {"id":x.id,"name":x.name,"biography":x.biography,"songs":[song_json(s) for s in x.songs if s.is_published]}
+    return {"id":x.id,"name":x.name,"biography":x.biography,"songs":[song_json(s) for s in sorted(x.songs, key=lambda song: (song.track_number is None, song.track_number or 0, song.title.casefold())) if s.is_published]}
 @router.get("/albums")
 def albums(q:str="",db:Session=Depends(get_db)):
     stmt=select(models.Album).options(joinedload(models.Album.artist))
