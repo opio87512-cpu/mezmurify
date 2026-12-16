@@ -30,7 +30,7 @@ class Song(Base):
     title_am:Mapped[str|None]=mapped_column(String(250),index=True); title_geez:Mapped[str|None]=mapped_column(String(250),index=True)
     artist_id:Mapped[int|None]=mapped_column(ForeignKey("artists.id",ondelete="SET NULL")); album_id:Mapped[int|None]=mapped_column(ForeignKey("albums.id",ondelete="SET NULL")); category_id:Mapped[int|None]=mapped_column(ForeignKey("categories.id",ondelete="SET NULL"))
     telegram_file_id:Mapped[str]=mapped_column(Text); telegram_file_unique_id:Mapped[str|None]=mapped_column(String(256),unique=True)
-    duration_seconds:Mapped[int|None]=mapped_column(Integer); cover_url:Mapped[str|None]=mapped_column(String(1000)); description:Mapped[str|None]=mapped_column(Text)
+    duration_seconds:Mapped[int|None]=mapped_column(Integer); track_number:Mapped[int|None]=mapped_column(Integer); cover_url:Mapped[str|None]=mapped_column(String(1000)); description:Mapped[str|None]=mapped_column(Text)
     is_published:Mapped[bool]=mapped_column(Boolean,default=True,index=True); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now)
     artist=relationship("Artist",back_populates="songs"); album=relationship("Album",back_populates="songs"); category=relationship("Category",back_populates="songs")
     __table_args__=(Index("ix_song_title_artist","title","artist_id"),)
