@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime,timezone
-from telegram import Update,InlineKeyboardButton,InlineKeyboardMarkup
+from telegram import Update,InlineKeyboardButton,InlineKeyboardMarkup,InlineQueryResultCachedAudio,InlineQueryResultArticle,InputTextMessageContent
 from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,ContextTypes,filters
 from sqlalchemy import select,func
 from app.config import settings
@@ -409,6 +409,41 @@ async def users(update:Update,context:ContextTypes.DEFAULT_TYPE):
         total=db.scalar(select(func.count(models.User.id))) or 0
         recent=db.scalars(select(models.User).order_by(models.User.created_at.desc()).limit(15)).all()
     await update.message.reply_text(f"Registered users: {total}\nRecent:\n"+("\n".join(f"{u.first_name} (@{u.username or 'no username'})" for u in recent) or "No users yet."))
+async def inline_search(update:Update,context:ContextTypes.DEFAULT_TYPE):
+    query=(update.inline_query.query or "").strip()
+    if not query:
+        results=[InlineQueryResultArticle(
+            id="help",
+            title="Search Ethiopian Orthodox mezmur",
+            description="Type a song title, artist, or album",
+            input_message_content=InputTextMessageContent(
+                "🎵 Search Mezmurify: type a mezmur title, artist, or album after @MEZMURIFY_BOT."
+            )
+        )]
+        await update.inline_query.answer(results,cache_time=5,is_personal=True)
+        return
+    with SessionLocal() as db:
+        rows=search(db,query,50,0)
+        results=[
+            InlineQueryResultCachedAudio(
+                id=str(song.id),
+                audio_file_id=song.telegram_file_id,
+                caption=f"🎵 {song.title}\n🎤 {song.artist.name if song.artist else 'Unknown artist'}"
+                       +(f"\n💿 {song.album.title}" if song.album else "")
+            )
+            for song in rows if song.telegram_file_id
+        ]
+    if not results:
+        results=[InlineQueryResultArticle(
+            id="not-found",
+            title="No mezmur found",
+            description="Try another spelling or search by artist",
+            input_message_content=InputTextMessageContent(
+                f"No published mezmur found for: {query}"
+            )
+        )]
+    await update.inline_query.answer(results,cache_time=10,is_personal=False)
+
 def build_bot():
     if not settings.bot_token: return None
     a=Application.builder().token(settings.bot_token).build()
@@ -416,5 +451,6 @@ def build_bot():
     for name,fn in commands: a.add_handler(CommandHandler(name,fn))
     a.add_handler(MessageHandler(filters.AUDIO,admin_audio))
     a.add_handler(CallbackQueryHandler(callback))
+    a.add_handler(InlineQueryHandler(inline_search))
     a.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND,text_search))
     return a
