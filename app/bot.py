@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime,timezone
 from telegram import Update,InlineKeyboardButton,InlineKeyboardMarkup,InlineQueryResultCachedAudio,InlineQueryResultArticle,InputTextMessageContent
-from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,ContextTypes,filters
+from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,InlineQueryHandler,ContextTypes,filters
 from sqlalchemy import select,func
 from app.config import settings
 from app.database import SessionLocal
