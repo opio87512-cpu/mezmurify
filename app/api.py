@@ -31,12 +31,12 @@ def artist(artist_id:int,db:Session=Depends(get_db)):
 def albums(q:str="",db:Session=Depends(get_db)):
     stmt=select(models.Album).options(joinedload(models.Album.artist))
     if q: stmt=stmt.where(models.Album.title.ilike(f"%{q}%"))
-    return [{"id":x.id,"title":x.title,"artist":x.artist.name if x.artist else None,"cover_url":x.cover_url,"release_year":x.release_year} for x in db.scalars(stmt.order_by(models.Album.title).limit(50)).all()]
+    return [{"id":x.id,"title":x.title,"artist":x.artist.name if x.artist else None,"cover_url":x.cover_url,"release_year":x.release_year,"total_songs":len(x.songs)} for x in db.scalars(stmt.order_by(models.Album.title).limit(50)).all()]
 @router.get("/albums/{album_id}")
 def album(album_id:int,db:Session=Depends(get_db)):
-    x=db.scalar(select(models.Album).options(joinedload(models.Album.artist),joinedload(models.Album.songs)).where(models.Album.id==album_id))
+    x=db.execute(select(models.Album).options(joinedload(models.Album.artist),joinedload(models.Album.songs)).where(models.Album.id==album_id)).unique().scalar_one_or_none()
     if not x: raise HTTPException(404,"Album not found")
-    return {"id":x.id,"title":x.title,"artist":x.artist.name if x.artist else None,"cover_url":x.cover_url,"release_year":x.release_year,"songs":[song_json(s) for s in x.songs if s.is_published]}
+    return {"id":x.id,"title":x.title,"artist":x.artist.name if x.artist else None,"cover_url":x.cover_url,"release_year":x.release_year,"total_songs":len([s for s in x.songs if s.is_published]),"songs":[song_json(s) for s in x.songs if s.is_published]}
 @router.get("/categories")
 def categories(db:Session=Depends(get_db)):
     return [{"id":x.id,"name":x.name} for x in db.scalars(select(models.Category).order_by(models.Category.name)).all()]

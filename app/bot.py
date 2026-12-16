@@ -22,6 +22,7 @@ def home():
       [InlineKeyboardButton("ℹ️ About",callback_data="m:about")]])
 def song_keyboard(song_id):
     return InlineKeyboardMarkup([[InlineKeyboardButton("▶️ Play",callback_data=f"p:{song_id}"),InlineKeyboardButton("❤️ Favorite",callback_data=f"f:{song_id}")],
+      [InlineKeyboardButton("ℹ️ Song information",callback_data=f"info:{song_id}")],
       [InlineKeyboardButton("➕ Add to playlist",callback_data=f"choosepl:{song_id}")],[InlineKeyboardButton("🏠 Home",callback_data="m:home")]])
 def admin_only(update):
     return bool(update.effective_user and admin(update.effective_user.id))
@@ -38,7 +39,7 @@ async def send_song_list(target,rows,title,page=0,context=None):
     lines=[title]
     buttons=[]
     for s in current:
-        lines.append(f"{s.id}. {s.title} — {s.artist.name if s.artist else 'Unknown artist'}")
+        lines.append(f"{s.id}. {s.title} — {s.artist.name if s.artist else 'Unknown artist'}"+(f" · {s.album.title}" if s.album else ""))
         buttons.append([InlineKeyboardButton("▶️ "+s.title[:24],callback_data=f"p:{s.id}"),InlineKeyboardButton("❤️",callback_data=f"f:{s.id}")])
     if not current: lines.append("No songs found yet.")
     nav=[]
@@ -133,6 +134,20 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
             _,pid,sid=data.split(":")
             ok=add_playlist_song(db,u.id,int(pid),int(sid))
             await q.message.reply_text("Added to your playlist." if ok else "Could not add that song."); return
+        if data.startswith("info:"):
+            sid=int(data.split(":")[1]); song=db.get(models.Song,sid)
+            if not song or not song.is_published: await q.message.reply_text("Song unavailable."); return
+            details=[f"🎵 {song.title}",f"🎤 {song.artist.name if song.artist else 'Unknown artist'}"]
+            if song.album: details.append(f"💿 {song.album.title}")
+            if song.category: details.append(f"🗂 {song.category.name}")
+            if song.duration_seconds: details.append(f"⏱ {song.duration_seconds//60}:{song.duration_seconds%60:02d}")
+            if song.title_am: details.append(f"🇪🇹 {song.title_am}")
+            if song.title_geez: details.append(f"✝️ {song.title_geez}")
+            cover=song.cover_url or (song.album.cover_url if song.album else None)
+            if cover:
+                try: await q.message.reply_photo(cover)
+                except Exception: log.warning("Cover image could not be displayed")
+            await q.message.reply_text("\n".join(details),reply_markup=song_keyboard(song.id)); return
         if data.startswith("f:"):
             sid=int(data.split(":")[1]); s=db.get(models.Song,sid)
             if not s or not s.is_published: await q.message.reply_text("Song unavailable."); return
