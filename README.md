@@ -1,80 +1,115 @@
-# 🎵 Mezmurify
+# Mezmurify
 
 **Your Orthodox Mezmur Library. Anytime. Anywhere.**
 
-Mezmurify is a Telegram-first Ethiopian Orthodox Tewahedo Mezmur discovery and listening service. Version 1 includes user registration, music search, artist and album catalogues, Telegram-native audio playback, favorites, personal playlists, listening history, admin upload commands, a FastAPI read API, and a password-protected browser dashboard.
+Mezmurify is a Telegram-first Ethiopian Orthodox Tewahedo music discovery and listening platform. It uses Telegram's native audio player and stores its catalogue, user libraries, playlists, and history in PostgreSQL.
 
-**Copyright rule:** upload only public-domain recordings, music you own, or recordings you have explicit permission to distribute. Mezmurify does not scrape unauthorized music or bypass copyright restrictions.
+Only upload public-domain recordings, music you own, or recordings you have permission to distribute.
 
-## Stack
+## Features in this release
 
-Python 3.11+, FastAPI, python-telegram-bot webhook, SQLAlchemy 2, PostgreSQL, Alembic, Uvicorn, Render Web Service.
+- Telegram registration and discover/search across song, artist, album, category, Amharic and Geez titles.
+- Browse artists, albums, and twelve seeded music categories.
+- Telegram-native audio playback using saved Telegram file IDs.
+- Favorites and personal playlists, including rename, delete, add and remove tracks.
+- Listening history and clear-history command.
+- Admin upload and management commands for songs, artists, albums and categories.
+- Daily featured song, catalogue API, protected browser dashboard.
+- Optional S3-compatible archive for original audio files.
+- FastAPI webhook and Render Blueprint; no separate worker is required.
 
-## Run locally
+## Local setup
+
+Requires Python 3.11+.
 
 ```bash
 git clone https://github.com/opio87512-cpu/mezmurify.git
 cd mezmurify
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env`: add `BOT_TOKEN`, numeric `ADMIN_IDS`, and a strong `ADMIN_DASHBOARD_PASSWORD`. For local development use `DATABASE_URL=sqlite:///./mezmurify.db`. Then run:
+Set `BOT_TOKEN`, `ADMIN_IDS` (your numeric Telegram ID), and a strong `ADMIN_DASHBOARD_PASSWORD`. For local database use `DATABASE_URL=sqlite:///./mezmurify.db`. To run the bot locally through a webhook, expose the local server through a public HTTPS tunnel and set `WEBHOOK_URL`; for API-only local development the bot token may be left blank.
 
 ```bash
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Check http://127.0.0.1:8000/health. The dashboard is at http://127.0.0.1:8000/ (HTTP Basic username `admin`, password from `ADMIN_DASHBOARD_PASSWORD`).
+Health endpoint: http://127.0.0.1:8000/health. The admin dashboard is http://127.0.0.1:8000/ with HTTP Basic username `admin` and password `ADMIN_DASHBOARD_PASSWORD`.
 
-## Create your Telegram bot
+## Create and configure Telegram bot
 
-1. Open [@BotFather](https://t.me/BotFather).
-2. Send `/newbot`, follow the prompts, and copy the token.
-3. Store it as `BOT_TOKEN` in Render or your local `.env`. Never commit it.
-4. Find your numeric Telegram user ID and set `ADMIN_IDS` to that number. Multiple admins are comma-separated.
-5. Set a strong `ADMIN_DASHBOARD_PASSWORD`; it is independent of Telegram admin IDs.
+1. Open [@BotFather](https://t.me/BotFather), run `/newbot`, and copy the token.
+2. Add the token to `BOT_TOKEN` in Render environment settings; do not commit it.
+3. Find your numeric Telegram user ID and add it to `ADMIN_IDS`. Multiple IDs can be comma-separated.
+4. Set a unique strong `ADMIN_DASHBOARD_PASSWORD`.
 
-## Add music
+## Telegram user commands
 
-As an authorized admin, send an audio file directly to your bot with this caption:
-
-`Song title | Artist name | Album name | Category name`
-
-Album and category are optional. The bot creates a missing artist, album, or category and saves Telegram's file ID for later playback. Duplicate Telegram audio unique IDs are rejected. Use `/stats` to inspect counts and `/deletesong ID` to unpublish a track without deleting the listening history.
-
-User playlist commands:
-- `/newplaylist My Playlist`
+- `/start` — open the main menu.
+- `/newplaylist NAME`
+- `/renameplaylist PLAYLIST_ID NEW_NAME`
+- `/deleteplaylist PLAYLIST_ID` — asks for confirmation.
 - `/addtoplaylist PLAYLIST_ID SONG_ID`
+- `/removefromplaylist PLAYLIST_ID SONG_ID`
 - `/openplaylist PLAYLIST_ID`
+- `/clearhistory`
+
+## Admin commands
+
+Only IDs in `ADMIN_IDS` can use these commands.
+
+- `/admin` — show admin help.
+- Send audio with caption: `Title | Artist | Album | Category | Amharic title | Geez title`. Album, category, Amharic and Geez values are optional.
+- `/addartist Name | Biography | Image URL`
+- `/editartist ID | Name | Biography | Image URL`
+- `/deleteartist ID` — only when no songs are assigned.
+- `/addalbum Title | Artist ID | Year | Cover URL`
+- `/editalbum ID | Title | Artist ID | Year | Cover URL`
+- `/deletealbum ID` — only when no songs are assigned.
+- `/addcategory Category name`
+- `/editcategory ID | New name`
+- `/deletecategory ID` — only when no songs are assigned.
+- `/editsong ID | Title | Artist ID | Album ID | Category ID | Amharic | Geez`
+- `/deletesong ID` — unpublishes without erasing history.
+- `/feature SONG_ID` — select the daily featured song.
+- `/stats` and `/users`.
+
+When S3 storage is configured, the bot also archives original audio uploads. Telegram file IDs are still used for in-chat playback. Keep independent backups of the originals.
 
 ## Render deployment
 
 1. Push the repository to GitHub and connect it to Render.
-2. Select **New → Blueprint** and choose this repository, or create a Python Web Service using `pip install -r requirements.txt` and `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-3. Create/connect PostgreSQL. Render database pricing, free availability, storage, and expiry policies can change; check the current Render dashboard/pricing. The free web service does not imply a permanently free database.
-4. Set `DATABASE_URL` to the PostgreSQL internal connection URL (when database and service are in the same Render region).
-5. Set `BOT_TOKEN`, `ADMIN_IDS`, `ADMIN_DASHBOARD_PASSWORD`, and `WEBHOOK_URL` to the service's public base URL (for example `https://your-service.onrender.com`, no trailing slash).
-6. Set `WEBHOOK_SECRET` to a long random secret. Render Blueprint can generate it.
-7. Deploy. On startup the application registers `/webhook` with Telegram. Check logs and visit `/health`.
-8. Sign into the dashboard at the service root using username `admin`.
+2. Choose **New → Blueprint** and select this repository. The `render.yaml` creates one free Web Service.
+3. Create a PostgreSQL database separately and copy its internal connection URL into `DATABASE_URL`. Check Render's current database pricing, free availability and expiry rules; free web service does not mean a permanently free database.
+4. Set `BOT_TOKEN`, `ADMIN_IDS`, and `ADMIN_DASHBOARD_PASSWORD`. Render generates `WEBHOOK_SECRET` from the Blueprint.
+5. The app automatically reads Render's `RENDER_EXTERNAL_URL` and registers Telegram's `/webhook`. Set optional `WEBHOOK_URL` only to override the detected public URL.
+6. Optional object storage: set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_REGION` for an S3-compatible provider.
+7. Deploy. The start command runs Alembic migrations and then Uvicorn. Check Render logs and open `https://YOUR-SERVICE.onrender.com/health`.
+8. Sign in to the dashboard at the service root with username `admin`.
+
+Render free instances can sleep after inactivity, have limited resources, and do not guarantee uninterrupted 24/7 service. Render's filesystem is ephemeral; do not store the music archive on it.
 
 ## Environment variables
 
-| Variable | Purpose |
+| Name | Purpose |
 |---|---|
-| `BOT_TOKEN` | BotFather token |
-| `WEBHOOK_URL` | Public HTTPS Render base URL |
-| `WEBHOOK_SECRET` | Telegram webhook secret header |
-| `DATABASE_URL` | PostgreSQL connection string in production |
+| `BOT_TOKEN` | Telegram BotFather token |
+| `WEBHOOK_URL` | Optional public HTTPS URL override; Render URL is auto-detected |
+| `WEBHOOK_SECRET` | Secret Telegram sends in webhook header; required in production |
+| `DATABASE_URL` | PostgreSQL URL in production; SQLite for local tests |
 | `ADMIN_IDS` | Comma-separated numeric Telegram admin IDs |
 | `ADMIN_DASHBOARD_PASSWORD` | Browser dashboard password |
-| `APP_ENV` | Environment label |
-| `PORT` | Render supplies the listening port |
+| `APP_ENV` | Use `production` on Render |
+| `PORT` | Port supplied by Render |
+| `S3_ENDPOINT` | Optional S3-compatible endpoint |
+| `S3_BUCKET` | Optional object-storage bucket |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Object-storage credentials |
+| `S3_REGION` | Object-storage region |
 
 ## API
 
@@ -89,7 +124,7 @@ User playlist commands:
 - `GET /api/users/{telegram_id}/playlists`
 - `GET /api/users/{telegram_id}/history`
 
-Private user API endpoints require a valid Telegram Web App `initData` value in the `X-Telegram-Init-Data` header and verify that the requested Telegram ID matches the signed Telegram identity. A plain user ID in a URL is not sufficient.
+Private user endpoints require a verified Telegram Web App `initData` in `X-Telegram-Init-Data` and check that the requested Telegram ID matches the signed identity.
 
 ## Tests
 
@@ -97,30 +132,15 @@ Private user API endpoints require a valid Telegram Web App `initData` value in 
 pytest -q
 ```
 
-The tests use an isolated in-memory SQLite database. Production should use PostgreSQL.
+The automated suite runs on GitHub Actions. A passing workflow is required before calling the release verified.
 
-## Important limits and operational notes
+## Known limits
 
-- Render free web services can sleep after inactivity; cold starts can be delayed. Continuous 24/7 availability is not guaranteed.
-- Free compute has limited CPU and memory. The app uses a small database connection pool.
-- Render local filesystems are ephemeral. Do not store your music archive on the service disk.
-- Telegram file IDs are playback references, not a substitute for keeping original authorized audio files. For a growing library, archive originals and cover images in durable S3-compatible object storage and maintain independent backups.
-- The project uses Telegram file IDs for playback. When optional S3-compatible storage is configured, admin audio uploads are also archived as original audio objects. Album-cover image upload and object-storage retrieval/presentation are not yet implemented.
-- The database schema is migrated during deployment. Back up production data before schema changes.
+- Telegram's native player is not Spotify-style continuous playback.
+- S3 audio archival is optional and requires your own storage account; album-cover upload/display and S3 retrieval are not included yet.
+- The database has a submissions table reserved for future moderation, but end-user submission and moderation workflows are not enabled.
+- The dashboard is a lightweight song-management view; detailed catalogue CRUD is provided by admin Telegram commands.
+- Recommendations are basic favorites-informed ordering, not an AI recommender.
+- Render free instances can sleep. No always-on guarantee is made.
 
-## Troubleshooting
-
-- **Bot silent:** verify `BOT_TOKEN`, public HTTPS `WEBHOOK_URL`, and Render logs.
-- **Webhook 403:** make sure `WEBHOOK_SECRET` matches the configured Telegram webhook secret.
-- **Health 503:** check PostgreSQL URL, credentials, networking, and migration logs.
-- **Admin denied:** verify numeric IDs in `ADMIN_IDS`.
-- **Dashboard login fails:** username is exactly `admin`; check `ADMIN_DASHBOARD_PASSWORD`.
-- **Audio unavailable:** re-upload the authorized recording; Telegram file IDs can become unavailable.
-
-## Security
-
-Never commit `.env` or tokens. Use HTTPS and strong secrets, keep admin IDs private, restrict dashboard access, back up PostgreSQL and source audio independently, and upload only properly licensed recordings.
-
-## Scope
-
-This is the first committed MVP foundation. The schema and app support the principal catalogue and personal-library flows. Advanced artist/album management screens, playlist rename/delete/reorder, category editing screens, complete migration evolution, S3 archival automation, and recommendation/trending features are not represented as finished features yet; they should be added and tested in subsequent iterations.
+Never commit `.env`, credentials, or bot tokens. Use authorized music only and keep database and original audio backups.
