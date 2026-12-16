@@ -30,7 +30,7 @@ async def start(update:Update,context:ContextTypes.DEFAULT_TYPE):
     u=update.effective_user
     with SessionLocal() as db: register(db,u.id,u.username,u.first_name or "")
     await update.message.reply_text(f"🙏 Welcome to Mezmurify, {u.first_name or 'friend'}!\nYour Orthodox Mezmur Library. Anytime. Anywhere.\n\nYou can suggest a recording by sending audio with caption: Title | Artist (submissions are reviewed before publishing).",reply_markup=home())
-async def send_song_list(target,rows,title,page=0,context=None):
+async def send_song_list(target,rows,title,page=0,context=None,use_track_numbers=False):
     rows=[x for x in rows if x and x.is_published]
     if context is not None:
         context.user_data['page_song_ids']=[x.id for x in rows]
@@ -39,7 +39,8 @@ async def send_song_list(target,rows,title,page=0,context=None):
     lines=[title]
     buttons=[]
     for s in current:
-        lines.append(f"{s.id}. {s.title} — {s.artist.name if s.artist else 'Unknown artist'}"+(f" · {s.album.title}" if s.album else ""))
+        display_number = (s.track_number if s.track_number is not None else '—') if use_track_numbers else s.id
+        lines.append(f"{display_number}. {s.title} — {s.artist.name if s.artist else 'Unknown artist'}"+(f" · {s.album.title}" if s.album else ""))
         buttons.append([InlineKeyboardButton("▶️ "+s.title[:24],callback_data=f"p:{s.id}"),InlineKeyboardButton("❤️",callback_data=f"f:{s.id}")])
     if not current: lines.append("No songs found yet.")
     nav=[]
@@ -114,7 +115,7 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
             x=db.get(models.Album,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Album not found."); return
             rows=db.scalars(select(models.Song).where(models.Song.album_id==x.id,models.Song.is_published.is_(True)) .order_by(models.Song.track_number.asc().nullslast(), models.Song.title.asc())).all()
-            await send_song_list(q.message,rows,f"💿 {x.title}",context=context); return
+            await send_song_list(q.message,rows,f"💿 {x.title}",context=context,use_track_numbers=True); return
         if data.startswith("category:"):
             x=db.get(models.Category,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Category not found."); return
