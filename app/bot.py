@@ -57,7 +57,7 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
         s=db.get(models.Song,sid)
         if not s or not s.is_published: await q.message.reply_text("Song unavailable."); return
         if action=="f":
-            added=favorite(db,u.id,sid); await q.answer("Added to favorites" if added else "Removed from favorites"); return
+            added=favorite(db,u.id,sid); await q.message.reply_text("Added to favorites ❤️" if added else "Removed from favorites."); return
         if action=="p":
             db.add(models.ListeningHistory(user_id=u.id,song_id=sid)); db.commit()
             try: await q.message.reply_audio(s.telegram_file_id,title=s.title,performer=s.artist.name if s.artist else "Mezmurify",caption=f"🎵 {s.title}")
