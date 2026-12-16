@@ -30,7 +30,7 @@ async def start(update:Update,context:ContextTypes.DEFAULT_TYPE):
     u=update.effective_user
     with SessionLocal() as db: register(db,u.id,u.username,u.first_name or "")
     await update.message.reply_text(f"🙏 Welcome to Mezmurify, {u.first_name or 'friend'}!\nYour Orthodox Mezmur Library. Anytime. Anywhere.\n\nYou can suggest a recording by sending audio with caption: Title | Artist (submissions are reviewed before publishing).",reply_markup=home())
-async def send_song_list(target,rows,title,page=0,context=None,use_track_numbers=False):
+async def send_song_list(target,rows,title,page=0,context=None,use_track_numbers=True):
     rows=[x for x in rows if x and x.is_published]
     if context is not None:
         context.user_data['page_song_ids']=[x.id for x in rows]
@@ -107,7 +107,7 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
     with SessionLocal() as db:
         u=register(db,q.from_user.id,q.from_user.username,q.from_user.first_name or "")
         if data.startswith("page:"):
-            page=int(data.split(":")[1]); ids=context.user_data.get("page_song_ids",[]); rows=[db.get(models.Song,i) for i in ids]; await send_song_list(q.message,rows,context.user_data.get("page_title","🎵 Music"),page,context,use_track_numbers=context.user_data.get('page_use_track_numbers',False)); return
+            page=int(data.split(":")[1]); ids=context.user_data.get("page_song_ids",[]); rows=[db.get(models.Song,i) for i in ids]; await send_song_list(q.message,rows,context.user_data.get("page_title","🎵 Music"),page,context,use_track_numbers=context.user_data.get('page_use_track_numbers',True)); return
         if data.startswith("artist:"):
             x=db.get(models.Artist,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Artist not found."); return
