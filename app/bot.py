@@ -29,7 +29,7 @@ def admin_only(update):
 async def start(update:Update,context:ContextTypes.DEFAULT_TYPE):
     u=update.effective_user
     with SessionLocal() as db: register(db,u.id,u.username,u.first_name or "")
-    await update.message.reply_text(f"🙏 Welcome to Mezmurify, {u.first_name or 'friend'}!\nYour Orthodox Mezmur Library. Anytime. Anywhere.",reply_markup=home())
+    await update.message.reply_text(f"🙏 Welcome to Mezmurify, {u.first_name or 'friend'}!\nYour Orthodox Mezmur Library. Anytime. Anywhere.\n\nYou can suggest a recording by sending audio with caption: Title | Artist (submissions are reviewed before publishing).",reply_markup=home())
 async def send_song_list(target,rows,title,page=0,context=None):
     rows=[x for x in rows if x and x.is_published]
     if context is not None:
@@ -226,8 +226,28 @@ async def admin_help(update:Update,context:ContextTypes.DEFAULT_TYPE):
     if not admin_only(update): await update.message.reply_text("Not authorized."); return
     await update.message.reply_text("Admin commands:\n/addsong — upload audio with caption Title | Artist | Album | Category | Amharic title | Geez title\n/addartist Name | Biography | Image URL\n/addalbum Title | Artist ID | Year | Cover URL\n/addcategory Category name\n/editsong ID | Title | Artist ID | Album ID | Category ID | Amharic | Geez\n/deletesong ID\n/feature SONG_ID\n/stats\n/users")
 async def admin_audio(update:Update,context:ContextTypes.DEFAULT_TYPE):
-    if not admin_only(update): return
-    a=update.message.audio; parts=(update.message.caption or "").split("|")
+    a=update.message.audio
+    parts=(update.message.caption or "").split("|")
+    if not admin_only(update):
+        if len(parts)<1 or not parts[0].strip():
+            await update.message.reply_text("To suggest a song, send audio with caption: Title | Artist (your suggestion will be reviewed).")
+            return
+        with SessionLocal() as db:
+            user=register(db,update.effective_user.id,update.effective_user.username,update.effective_user.first_name or "")
+            duplicate=db.scalar(select(models.Song).where(models.Song.telegram_file_unique_id==a.file_unique_id))
+            duplicate_submission=db.scalar(select(models.SongSubmission).where(models.SongSubmission.telegram_file_unique_id==a.file_unique_id))
+            if duplicate or duplicate_submission:
+                await update.message.reply_text("This recording has already been submitted or is in the library.")
+                return
+            item=models.SongSubmission(submitted_by=user.id,title=parts[0].strip()[:250],artist_name=parts[1].strip()[:200] if len(parts)>1 and parts[1].strip() else None,telegram_file_id=a.file_id,telegram_file_unique_id=a.file_unique_id,status="pending")
+            db.add(item); db.commit(); submission_id=item.id
+        await update.message.reply_text(f"🙏 Thank you. Your song suggestion #{submission_id} has been sent for administrator review. It will not appear publicly until approved.")
+        for admin_id in settings.admins:
+            try:
+                await context.bot.send_message(admin_id,f"🎧 New Mezmurify submission #{submission_id}: {parts[0].strip()}\nReview it in the protected web dashboard.")
+            except Exception:
+                log.info("Could not notify administrator %s about submission",admin_id)
+        return
     if len(parts)<2 or not parts[0].strip() or not parts[1].strip():
         await update.message.reply_text("Caption: Title | Artist | Album | Category | Amharic title | Geez title"); return
     with SessionLocal() as db:
