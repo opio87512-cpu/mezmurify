@@ -226,6 +226,10 @@ async def admin_help(update:Update,context:ContextTypes.DEFAULT_TYPE):
     if not admin_only(update): await update.message.reply_text("Not authorized."); return
     await update.message.reply_text("Admin commands:\n/addsong — upload audio with caption Title | Artist | Album | Category | Amharic title | Geez title\n/addartist Name | Biography | Image URL\n/addalbum Title | Artist ID | Year | Cover URL\n/addcategory Category name\n/editsong ID | Title | Artist ID | Album ID | Category ID | Amharic | Geez\n/deletesong ID\n/feature SONG_ID\n/stats\n/users")
 async def admin_audio(update:Update,context:ContextTypes.DEFAULT_TYPE):
+    # Audio uploads and song suggestions are handled only in private chats with the bot.
+    # Group audio messages should remain ordinary shared audio without upload prompts.
+    if not update.effective_chat or update.effective_chat.type != "private":
+        return
     a=update.message.audio
     parts=(update.message.caption or "").split("|")
     if not admin_only(update):
