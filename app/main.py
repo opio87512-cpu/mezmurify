@@ -1,4 +1,4 @@
-import logging,secrets
+import logging,secrets,os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI,Request,HTTPException,Depends,Form
 from fastapi.responses import HTMLResponse,RedirectResponse
@@ -40,7 +40,7 @@ def health():
 async def webhook(request:Request):
     if not bot: raise HTTPException(503,"BOT_TOKEN is not configured")
     sent=request.headers.get("X-Telegram-Bot-Api-Secret-Token","")
-    if settings.webhook_secret and not secrets.compare_digest(sent,settings.webhook_secret): raise HTTPException(403,"Invalid webhook secret")
+    if settings.webhook_secret and not secrets.compare_digest(sent,settings.webhook_secret): raise HTTPException(403,"Invalid webhook secret")\n    if settings.app_env=="production" and not settings.webhook_secret: raise HTTPException(503,"Webhook secret is not configured")
     try: await bot.process_update(Update.de_json(await request.json(),bot.bot))
     except Exception: log.exception("Update processing failed"); raise HTTPException(500,"Telegram update failed")
     return {"ok":True}
