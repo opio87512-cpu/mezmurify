@@ -35,6 +35,7 @@ async def send_song_list(target,rows,title,page=0,context=None,use_track_numbers
     if context is not None:
         context.user_data['page_song_ids']=[x.id for x in rows]
         context.user_data['page_title']=title
+        context.user_data['page_use_track_numbers']=use_track_numbers
     start=page*PAGE_SIZE; current=rows[start:start+PAGE_SIZE]
     lines=[title]
     buttons=[]
@@ -106,7 +107,7 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
     with SessionLocal() as db:
         u=register(db,q.from_user.id,q.from_user.username,q.from_user.first_name or "")
         if data.startswith("page:"):
-            page=int(data.split(":")[1]); ids=context.user_data.get("page_song_ids",[]); rows=[db.get(models.Song,i) for i in ids]; await send_song_list(q.message,rows,context.user_data.get("page_title","🎵 Music"),page,context); return
+            page=int(data.split(":")[1]); ids=context.user_data.get("page_song_ids",[]); rows=[db.get(models.Song,i) for i in ids]; await send_song_list(q.message,rows,context.user_data.get("page_title","🎵 Music"),page,context,use_track_numbers=context.user_data.get('page_use_track_numbers',False)); return
         if data.startswith("artist:"):
             x=db.get(models.Artist,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Artist not found."); return
