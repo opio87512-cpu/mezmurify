@@ -56,3 +56,16 @@ def remove_playlist_song(db,user_id:int,playlist_id:int,song_id:int):
     db.commit(); return True
 def clear_history(db,user_id:int):
     db.query(models.ListeningHistory).filter(models.ListeningHistory.user_id==user_id).delete(synchronize_session=False); db.commit()
+
+def claim_telegram_update(db,update_id:int):
+    from sqlalchemy.exc import IntegrityError
+    db.add(models.ProcessedUpdate(update_id=update_id))
+    try:
+        db.commit()
+        return True
+    except IntegrityError:
+        db.rollback()
+        return False
+def release_telegram_update(db,update_id:int):
+    db.query(models.ProcessedUpdate).filter(models.ProcessedUpdate.update_id==update_id).delete(synchronize_session=False)
+    db.commit()
