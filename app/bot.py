@@ -111,7 +111,7 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
         if data.startswith("artist:"):
             x=db.get(models.Artist,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Artist not found."); return
-            rows=search(db,x.name,100,0); await send_song_list(q.message,rows,f"🎤 {x.name}\n{x.biography or ''}"); return
+            rows=search(db,x.name,100,0); await send_song_list(q.message,rows,f"🎤 {x.name}\n{x.biography or ''}",context=context); return
         if data.startswith("album:"):
             x=db.get(models.Album,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Album not found."); return
