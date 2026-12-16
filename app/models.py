@@ -49,3 +49,21 @@ class PlaylistSong(Base):
 class ListeningHistory(Base):
     __tablename__="listening_history"
     id:Mapped[int]=mapped_column(primary_key=True); user_id:Mapped[int]=mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True); song_id:Mapped[int]=mapped_column(ForeignKey("songs.id",ondelete="CASCADE")); played_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now,index=True)
+
+class FeaturedSong(Base):
+    __tablename__="featured_songs"
+    id:Mapped[int]=mapped_column(primary_key=True)
+    song_id:Mapped[int]=mapped_column(ForeignKey("songs.id",ondelete="CASCADE"),unique=True)
+    featured_date:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now,index=True)
+    active:Mapped[bool]=mapped_column(Boolean,default=True,index=True)
+    song=relationship("Song")
+class SongSubmission(Base):
+    __tablename__="song_submissions"
+    id:Mapped[int]=mapped_column(primary_key=True)
+    submitted_by:Mapped[int]=mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True)
+    title:Mapped[str]=mapped_column(String(250))
+    artist_name:Mapped[str|None]=mapped_column(String(200))
+    telegram_file_id:Mapped[str]=mapped_column(Text)
+    telegram_file_unique_id:Mapped[str|None]=mapped_column(String(256),unique=True)
+    status:Mapped[str]=mapped_column(String(20),default="pending",index=True)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now)
