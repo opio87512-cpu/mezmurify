@@ -29,3 +29,5 @@ services:
         sync: false
       - key: S3_REGION
         value: auto
+      - key: S3_PUBLIC_URL
+        sync: false

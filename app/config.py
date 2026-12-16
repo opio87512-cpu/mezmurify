@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     s3_access_key:str=""
     s3_secret_key:str=""
     s3_region:str="auto"
+    s3_public_url:str=""
     port:int=10000
     model_config=SettingsConfigDict(env_file=".env",extra="ignore")
     @property
