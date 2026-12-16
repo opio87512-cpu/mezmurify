@@ -118,26 +118,95 @@ def dashboard(_: bool = Depends(dashboard_auth)):
         plays = db.scalar(select(func.count(models.ListeningHistory.id))) or 0
         submissions = db.scalars(select(models.SongSubmission).where(models.SongSubmission.status == "pending").order_by(models.SongSubmission.created_at.desc()).limit(30)).all()
         # Render relationship fields while the SQLAlchemy session is still open.
-        song_rows = "".join(f"<tr><td>#{s.id}</td><td>{html.escape(s.title)}</td><td>{html.escape(s.artist.name if s.artist else '—')}</td><td>{html.escape(s.album.title if s.album else '—')}</td><td><span class='pill'>{'Published' if s.is_published else 'Hidden'}</span></td><td><form class='inline' method='post' action='/dashboard/songs/{s.id}/toggle'><button class='secondary'>{'Hide' if s.is_published else 'Publish'}</button></form></td></tr>" for s in songs)
+        song_rows = "".join(f"<tr><td>#{s.id}</td><td>{s.track_number if s.track_number is not None else '—'}</td><td>{html.escape(s.title)}</td><td>{html.escape(s.artist.name if s.artist else '—')}</td><td>{html.escape(s.album.title if s.album else '—')}</td><td><span class='pill'>{'Published' if s.is_published else 'Hidden'}</span></td><td><a class='btn' href='/dashboard/songs/{s.id}/edit'>Edit</a> <form class='inline' method='post' action='/dashboard/songs/{s.id}/toggle'><button class='secondary'>{'Hide' if s.is_published else 'Publish'}</button></form> <form class='inline' method='post' action='/dashboard/songs/{s.id}/delete' onsubmit='return confirm(&quot;Delete this song from Mezmurify? This cannot be undone. The Telegram audio file itself will not be deleted.&quot;)'><button class='danger'>Delete</button></form></td></tr>" for s in songs)
     artist_options = "".join(f"<option value='{x.id}'>{html.escape(x.name)}</option>" for x in artists)
     category_options = "".join(f"<option value='{x.id}'>{html.escape(x.name)}</option>" for x in categories)
     album_options = "".join(f"<option value='{x.id}'>{html.escape(x.title)}</option>" for x in albums)
     submission_rows = "".join(f"<tr><td>#{x.id}</td><td>{html.escape(x.title)}</td><td>{html.escape(x.artist_name or 'Unknown')}</td><td>{x.submitted_by}</td><td><form class='inline' method='post' action='/dashboard/submissions/{x.id}/approve'><button>Approve</button></form> <form class='inline' method='post' action='/dashboard/submissions/{x.id}/reject'><button class='danger'>Reject</button></form></td></tr>" for x in submissions)
     body = f"""<header><div><h1>🎵 Mezmurify</h1><p>Music library control center</p></div><span class="pill">Protected administrator area</span></header>
 <div class="stats"><div class="stat"><strong>{users}</strong><span>Registered listeners</span></div><div class="stat"><strong>{len(songs)}</strong><span>Recent tracks shown</span></div><div class="stat"><strong>{len(artists)}</strong><span>Artists</span></div><div class="stat"><strong>{plays}</strong><span>Listening events</span></div><div class="stat"><strong>{pending}</strong><span>Pending submissions</span></div></div>
-<section><h2>➕ Add a song</h2><p>Use a Telegram audio file ID from an authorized recording. Or upload audio through the Telegram admin account.</p><form method="post" action="/dashboard/songs" class="grid"><label>Song title<input name="title" required maxlength="250"></label><label>Telegram audio file ID<input name="telegram_file_id" required></label><label>Artist<select name="artist_id"><option value="">No artist</option>{artist_options}</select></label><label>Album<select name="album_id"><option value="">No album</option>{album_options}</select></label><label>Category<select name="category_id"><option value="">No category</option>{category_options}</select></label><label>Amharic title<input name="title_am"></label><label>Geez title<input name="title_geez"></label><div><button>Add track</button></div></form></section>
+<section><h2>➕ Add a song</h2><p>Use a Telegram audio file ID from an authorized recording. Or upload audio through the Telegram admin account.</p><form method="post" action="/dashboard/songs" class="grid"><label>Song title<input name="title" required maxlength="250"></label><label>Telegram audio file ID<input name="telegram_file_id" required></label><label>Artist<select name="artist_id"><option value="">No artist</option>{artist_options}</select></label><label>Album<select name="album_id"><option value="">No album</option>{album_options}</select></label><label>Category<select name="category_id"><option value="">No category</option>{category_options}</select></label><label>Track number<input name="track_number" type="number" min="1" step="1" placeholder="Optional"></label><label>Amharic title<input name="title_am"></label><label>Geez title<input name="title_geez"></label><div><button>Add track</button></div></form></section>
 <section><h2>💿 Album artwork</h2><p>Upload JPG, PNG or WebP artwork to your configured public S3-compatible bucket.</p><form method="post" action="/dashboard/albums/cover" enctype="multipart/form-data" class="grid"><label>Album<select name="album_id" required><option value="">Choose album</option>{album_options}</select></label><label>Cover image<input type="file" name="cover" accept="image/jpeg,image/png,image/webp" required></label><div><button>Upload cover</button></div></form></section>
 <section><h2>🛡️ Listener submissions <span class="pill pending">{pending} pending</span></h2><div class="tablewrap"><table><tr><th>ID</th><th>Track</th><th>Artist</th><th>Submitted by</th><th>Review</th></tr>{submission_rows or "<tr><td colspan='5' class='empty'>No pending submissions.</td></tr>"}</table></div></section>
-<section><h2>🎼 Music library</h2><div class="tablewrap"><table><tr><th>Track</th><th>Title</th><th>Artist</th><th>Album</th><th>Status</th><th>Action</th></tr>{song_rows or "<tr><td colspan='6' class='empty'>No songs yet.</td></tr>"}</table></div></section>"""
+<section><h2>🎼 Music library</h2><div class="tablewrap"><table><tr><th>ID</th><th>No.</th><th>Title</th><th>Artist</th><th>Album</th><th>Status</th><th>Actions</th></tr>{song_rows or "<tr><td colspan='6' class='empty'>No songs yet.</td></tr>"}</table></div></section>"""
     return _layout(body, "Dashboard")
 
 @app.post("/dashboard/songs")
-def add_song(title: str = Form(...), telegram_file_id: str = Form(...), artist_id: int | None = Form(None), album_id: int | None = Form(None), category_id: int | None = Form(None), title_am: str = Form(""), title_geez: str = Form(""), _: bool = Depends(dashboard_auth)):
+def add_song(title: str = Form(...), telegram_file_id: str = Form(...), artist_id: int | None = Form(None), album_id: int | None = Form(None), category_id: int | None = Form(None), track_number: int | None = Form(None), title_am: str = Form(""), title_geez: str = Form(""), _: bool = Depends(dashboard_auth)):
     title = title.strip()
     if not title or not telegram_file_id.strip():
         raise HTTPException(422, "Song title and Telegram file ID are required")
     with SessionLocal() as db:
-        db.add(models.Song(title=title[:250], title_am=title_am.strip()[:250] or None, title_geez=title_geez.strip()[:250] or None, telegram_file_id=telegram_file_id.strip(), artist_id=artist_id, album_id=album_id, category_id=category_id))
+        db.add(models.Song(title=title[:250], title_am=title_am.strip()[:250] or None, title_geez=title_geez.strip()[:250] or None, telegram_file_id=telegram_file_id.strip(), artist_id=artist_id, album_id=album_id, category_id=category_id, track_number=track_number))
+        db.commit()
+    return RedirectResponse("/", 303)
+
+
+@app.get("/dashboard/songs/{song_id}/edit", response_class=HTMLResponse)
+def edit_song_page(song_id: int, _: bool = Depends(dashboard_auth)):
+    with SessionLocal() as db:
+        song = db.get(models.Song, song_id)
+        if not song:
+            raise HTTPException(404, "Song not found")
+        artists = db.scalars(select(models.Artist).order_by(models.Artist.name)).all()
+        albums = db.scalars(select(models.Album).order_by(models.Album.title)).all()
+        categories = db.scalars(select(models.Category).order_by(models.Category.name)).all()
+        artist_id, album_id, category_id = song.artist_id, song.album_id, song.category_id
+        title, title_am, title_geez = song.title, song.title_am or "", song.title_geez or ""
+        track_number, telegram_file_id = song.track_number, song.telegram_file_id
+    def opts(rows, selected, label):
+        return "<option value=''>" + label + "</option>" + "".join(
+            f"<option value='{x.id}' {'selected' if x.id == selected else ''}>{html.escape(x.name if hasattr(x, 'name') else x.title)}</option>" for x in rows
+        )
+    body = f"""<header><div><h1>✏️ Edit song</h1><p>Update song details without re-uploading audio.</p></div><a class='btn secondary' href='/'>← Back to dashboard</a></header>
+<section><form method='post' action='/dashboard/songs/{song_id}/edit' class='grid'>
+<label>Song title<input name='title' required maxlength='250' value='{html.escape(title, quote=True)}'></label>
+<label>Artist<select name='artist_id'>{opts(artists, artist_id, 'No artist')}</select></label>
+<label>Album<select name='album_id'>{opts(albums, album_id, 'No album')}</select></label>
+<label>Category<select name='category_id'>{opts(categories, category_id, 'No category')}</select></label>
+<label>Track number<input name='track_number' type='number' min='1' step='1' value='{track_number if track_number is not None else ''}' placeholder='Optional'></label>
+<label>Amharic title<input name='title_am' value='{html.escape(title_am, quote=True)}'></label>
+<label>Geez title<input name='title_geez' value='{html.escape(title_geez, quote=True)}'></label>
+<label>Telegram audio file ID<input value='{html.escape(telegram_file_id, quote=True)}' disabled><small>Audio is kept unchanged.</small></label>
+<div><button>Save changes</button> <a class='btn secondary' href='/'>Cancel</a></div></form></section>"""
+    return _layout(body, "Edit song")
+
+@app.post("/dashboard/songs/{song_id}/edit")
+def edit_song(song_id: int, title: str = Form(...), artist_id: int | None = Form(None), album_id: int | None = Form(None), category_id: int | None = Form(None), track_number: int | None = Form(None), title_am: str = Form(""), title_geez: str = Form(""), _: bool = Depends(dashboard_auth)):
+    title = title.strip()
+    if not title or len(title) > 250:
+        raise HTTPException(422, "Song title must be 1–250 characters")
+    if track_number is not None and track_number < 1:
+        raise HTTPException(422, "Track number must be at least 1")
+    with SessionLocal() as db:
+        song = db.get(models.Song, song_id)
+        if not song:
+            raise HTTPException(404, "Song not found")
+        for model, item_id, label in ((models.Artist, artist_id, "Artist"), (models.Album, album_id, "Album"), (models.Category, category_id, "Category")):
+            if item_id is not None and not db.get(model, item_id):
+                raise HTTPException(422, f"{label} not found")
+        song.title = title
+        song.artist_id = artist_id
+        song.album_id = album_id
+        song.category_id = category_id
+        song.track_number = track_number
+        song.title_am = title_am.strip()[:250] or None
+        song.title_geez = title_geez.strip()[:250] or None
+        db.commit()
+    return RedirectResponse("/", 303)
+
+@app.post("/dashboard/songs/{song_id}/delete")
+def delete_song(song_id: int, _: bool = Depends(dashboard_auth)):
+    with SessionLocal() as db:
+        song = db.get(models.Song, song_id)
+        if not song:
+            raise HTTPException(404, "Song not found")
+        # Remove dependent library references first; Telegram-hosted audio is untouched.
+        db.query(models.Favorite).filter(models.Favorite.song_id == song_id).delete(synchronize_session=False)
+        db.query(models.ListeningHistory).filter(models.ListeningHistory.song_id == song_id).delete(synchronize_session=False)
+        db.query(models.PlaylistSong).filter(models.PlaylistSong.song_id == song_id).delete(synchronize_session=False)
+        db.query(models.FeaturedSong).filter(models.FeaturedSong.song_id == song_id).delete(synchronize_session=False)
+        db.delete(song)
         db.commit()
     return RedirectResponse("/", 303)
 
