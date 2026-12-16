@@ -51,7 +51,8 @@ def remove_playlist_song(db,user_id:int,playlist_id:int,song_id:int):
     track=db.scalar(select(models.PlaylistSong).where(models.PlaylistSong.playlist_id==p.id,models.PlaylistSong.song_id==song_id))
     if not track: return False
     db.delete(track); db.flush()
-    for i,t in enumerate(sorted(p.tracks,key=lambda x:x.position)): t.position=i
+    remaining=db.scalars(select(models.PlaylistSong).where(models.PlaylistSong.playlist_id==p.id).order_by(models.PlaylistSong.position)).all()
+    for i,t in enumerate(remaining): t.position=i
     db.commit(); return True
 def clear_history(db,user_id:int):
     db.query(models.ListeningHistory).filter(models.ListeningHistory.user_id==user_id).delete(synchronize_session=False); db.commit()
