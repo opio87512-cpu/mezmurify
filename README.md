@@ -105,7 +105,7 @@ The tests use an isolated in-memory SQLite database. Production should use Postg
 - Free compute has limited CPU and memory. The app uses a small database connection pool.
 - Render local filesystems are ephemeral. Do not store your music archive on the service disk.
 - Telegram file IDs are playback references, not a substitute for keeping original authorized audio files. For a growing library, archive originals and cover images in durable S3-compatible object storage and maintain independent backups.
-- The project currently uses Telegram file IDs for playback; automated object-storage archival and cover-image upload are follow-up work, not claimed as implemented.
+- The project uses Telegram file IDs for playback. When optional S3-compatible storage is configured, admin audio uploads are also archived as original audio objects. Album-cover image upload and object-storage retrieval/presentation are not yet implemented.
 - The database schema is migrated during deployment. Back up production data before schema changes.
 
 ## Troubleshooting
