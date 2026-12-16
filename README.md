@@ -14,7 +14,9 @@ Only upload public-domain recordings, music you own, or recordings you have perm
 - Favorites and personal playlists, including rename, delete, add and remove tracks.
 - Listening history and clear-history command.
 - Admin upload and management commands for songs, artists, albums and categories.
-- Daily featured song, catalogue API, protected browser dashboard.
+- Daily featured song, catalogue API, protected responsive admin dashboard with song publishing controls, album artwork uploads and listener-submission moderation.
+- Listener audio suggestions enter a pending-review queue and are not published until an administrator approves them.
+- Basic per-IP request throttling for public API and dashboard write routes.
 - Optional S3-compatible archive for original audio files.
 - FastAPI webhook and Render Blueprint; no separate worker is required.
 
@@ -88,7 +90,7 @@ When S3 storage is configured, the bot also archives original audio uploads. Tel
 3. Create a PostgreSQL database separately and copy its internal connection URL into `DATABASE_URL`. Check Render's current database pricing, free availability and expiry rules; free web service does not mean a permanently free database.
 4. Set `BOT_TOKEN`, `ADMIN_IDS`, and `ADMIN_DASHBOARD_PASSWORD`. Render generates `WEBHOOK_SECRET` from the Blueprint.
 5. The app automatically reads Render's `RENDER_EXTERNAL_URL` and registers Telegram's `/webhook`. Set optional `WEBHOOK_URL` only to override the detected public URL.
-6. Optional object storage: set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_REGION` for an S3-compatible provider.
+6. For album artwork uploads, configure an S3-compatible bucket with public read access for the `covers/` object prefix, then set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`, and `S3_PUBLIC_URL` (the public base URL for that bucket). The app stores the resulting public cover URL. Keep original audio archival optional.
 7. Deploy. The start command runs Alembic migrations and then Uvicorn. Check Render logs and open `https://YOUR-SERVICE.onrender.com/health`.
 8. Sign in to the dashboard at the service root with username `admin`.
 
@@ -109,7 +111,7 @@ Render free instances can sleep after inactivity, have limited resources, and do
 | `S3_ENDPOINT` | Optional S3-compatible endpoint |
 | `S3_BUCKET` | Optional object-storage bucket |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Object-storage credentials |
-| `S3_REGION` | Object-storage region |
+| `S3_REGION` | Object-storage region |\n| `S3_PUBLIC_URL` | Public base URL for the artwork bucket (required for dashboard cover uploads) |
 
 ## API
 
@@ -137,9 +139,10 @@ The automated suite runs on GitHub Actions. A passing workflow is required befor
 ## Known limits
 
 - Telegram's native player is not Spotify-style continuous playback.
-- S3 audio archival is optional and requires your own storage account; album-cover upload/display and S3 retrieval are not included yet.
-- The database has a submissions table reserved for future moderation, but end-user submission and moderation workflows are not enabled.
-- The dashboard is a lightweight song-management view; detailed catalogue CRUD is provided by admin Telegram commands.
+- Album artwork uploads require an S3-compatible bucket and a public URL; private-bucket signed delivery and in-dashboard image transformations are not included.
+- Listener submissions are reviewed in the dashboard; approved suggestions are published without automatically assigning artist/album/category metadata.
+- The dashboard covers song publishing, cover uploads and submission review. Full artist/album/category editing remains available through admin Telegram commands.
+- Request throttling is per web-process memory and is a basic abuse guard, not a distributed rate limiter. For multi-instance production deployments, use a shared Redis-backed limiter or gateway-level controls.
 - Recommendations are basic favorites-informed ordering, not an AI recommender.
 - Render free instances can sleep. No always-on guarantee is made.
 
