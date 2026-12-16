@@ -1,5 +1,5 @@
 import logging
-from datetime import date
+from datetime import datetime,timezone
 from telegram import Update,InlineKeyboardButton,InlineKeyboardMarkup
 from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,ContextTypes,filters
 from sqlalchemy import select,func
@@ -290,7 +290,7 @@ async def feature_song(update:Update,context:ContextTypes.DEFAULT_TYPE):
         s=db.get(models.Song,int(context.args[0]))
         if not s or not s.is_published: await update.message.reply_text("Published song not found."); return
         db.query(models.FeaturedSong).update({models.FeaturedSong.active:False})
-        db.add(models.FeaturedSong(song_id=s.id,featured_date=date.today())); db.commit()
+        db.add(models.FeaturedSong(song_id=s.id,featured_date=datetime.now(timezone.utc))); db.commit()
     await update.message.reply_text("Daily Mezmur updated.")
 async def stats(update:Update,context:ContextTypes.DEFAULT_TYPE):
     if not admin_only(update): await update.message.reply_text("Not authorized."); return
