@@ -113,7 +113,7 @@ async def callback(update:Update,context:ContextTypes.DEFAULT_TYPE):
         if data.startswith("album:"):
             x=db.get(models.Album,int(data.split(":")[1]))
             if not x: await q.message.reply_text("Album not found."); return
-            rows=db.scalars(select(models.Song).where(models.Song.album_id==x.id,models.Song.is_published.is_(True)).order_by(models.Song.title)).all()
+            rows=db.scalars(select(models.Song).where(models.Song.album_id==x.id,models.Song.is_published.is_(True)) .order_by(models.Song.track_number.asc().nullslast(), models.Song.title.asc())).all()
             await send_song_list(q.message,rows,f"💿 {x.title}",context=context); return
         if data.startswith("category:"):
             x=db.get(models.Category,int(data.split(":")[1]))
