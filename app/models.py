@@ -67,3 +67,8 @@ class SongSubmission(Base):
     telegram_file_unique_id:Mapped[str|None]=mapped_column(String(256),unique=True)
     status:Mapped[str]=mapped_column(String(20),default="pending",index=True)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now)
+
+class ProcessedUpdate(Base):
+    __tablename__="processed_updates"
+    update_id:Mapped[int]=mapped_column(primary_key=True)
+    processed_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=now,index=True)
